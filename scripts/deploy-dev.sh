@@ -7,7 +7,8 @@
 # docs/runbooks/go-live.md). Requires: az login, docker, terraform. Spec §18: dev only.
 set -euo pipefail
 
-TF_DIR="infra/terraform/envs/dev"
+# Which env to deploy (uat = the testing stack that reuses the existing AI + Fabric SQL).
+TF_DIR="${TF_DIR:-infra/terraform/envs/uat}"
 ACR="$(terraform -chdir=$TF_DIR output -raw acr_login_server)" # acr....azurecr.io
 TAG="${TAG:-$(git rev-parse --short HEAD)}"
 

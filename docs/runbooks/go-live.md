@@ -1,8 +1,8 @@
-# Runbook — Go Live (dev): stand the app up for user testing
+# Runbook — Go Live (uat): stand the app up for user testing
 
 End-to-end path to run the AR+AP platform in Azure for real testers. Testers sign in with their
 Entra (Lyons) account via **Container Apps Easy Auth**, upload PDFs and review results, and documents
-also flow in from mailboxes via the **scheduled poll job**. Dev only (spec §18).
+also flow in from mailboxes via the **scheduled poll job**. Non-prod testing stack (spec §18).
 
 Each step is tagged **[You]** (needs a human / admin / approval) or **[Claude]** (code/build Claude
 can do in-session). "Claude-assisted" means Claude prepares the command and you run the interactive bit.
@@ -21,28 +21,33 @@ can do in-session). "Claude-assisted" means Claude prepares the command and you 
 - **[You]** An **Entra admin** for the app registration + admin consent (steps 4 and 6).
 - **[Done]** Fabric SQL operational DB exists; migrations 0001–0007 applied.
 
-## 1. [You] Fill in dev coordinates
-```bash
-cd infra/terraform/envs/dev
-cp terraform.tfvars.example terraform.tfvars
-# Set: subscription_id, name_suffix, fabric_admin_members, ar_mailbox, ap_mailbox,
-#      fabric_sql_server, fabric_sql_database, lakehouse_sql_server, lakehouse_sql_database
-```
-Fabric/Lakehouse endpoints are NOT secrets (Entra auth) — see the `fabric-sql-dev` note for the values.
+> **Env:** use **`infra/terraform/envs/uat`** — it provisions only the hosting stack into a fresh
+> `rg-coa-uat` and **reuses** the existing Document Intelligence + Azure OpenAI (in `rg-coa-dev`) and
+> the existing SQL database in Fabric, by reference. It does NOT create a second Fabric capacity or
+> second AI account. (`envs/dev` is the full-IaC variant that provisions everything — not used here.)
 
-## 2. [You] Provision / update infrastructure (no image yet)
+## 1. [You] Fill in coordinates
+```bash
+cd infra/terraform/envs/uat
+cp terraform.tfvars.example terraform.tfvars   # already pre-filled with subscription + existing AI +
+                                               # Fabric SQL values; set name_suffix, ar/ap_mailbox,
+                                               # and lakehouse_sql_server/database (ERP masters).
+```
+Fabric/Lakehouse/AI endpoints are NOT secrets (Entra auth).
+
+## 2. [You] Provision the hosting infrastructure (no image yet)
 ```bash
 terraform init && terraform apply           # image_tag defaults to "" → placeholder image, infra only
 ```
-Creates (idempotently) the Container Apps env, ACR, Service Bus, Blob, Key Vault, managed identities,
-and the role grants (Blob / Service Bus / Key Vault / ACR-pull / DI / OpenAI). `rg-coa-dev` already has
-DI + OpenAI; this adds the rest. **Billable.**
+Creates `rg-coa-uat` with the Container Apps env, ACR, Service Bus, Blob, Key Vault, managed identities,
+and the role grants (Blob / Service Bus / Key Vault / ACR-pull, plus Cognitive Services User + OpenAI
+User on the existing AI accounts). **Billable.**
 
 ## 3. [You] Create the Key Vault secrets
 The API requires `GRAPH_CLIENT_STATE` (mailbox-subscription secret; any random value is fine when
 relying on polling). AP adds `graph-client-state-ap`.
 ```bash
-KV=$(terraform -chdir=infra/terraform/envs/dev output -raw key_vault_uri | sed -E 's#https://([^.]+).*#\1#')
+KV=$(terraform -chdir=infra/terraform/envs/uat output -raw key_vault_uri | sed -E 's#https://([^.]+).*#\1#')
 az keyvault secret set --vault-name "$KV" --name graph-client-state    --value "$(openssl rand -hex 24)"
 az keyvault secret set --vault-name "$KV" --name graph-client-state-ap --value "$(openssl rand -hex 24)"   # if ap_mailbox set
 ```
@@ -62,11 +67,11 @@ This rolls web/api/workers/poll to the real images with all env + Key Vault secr
 
 ## 6. [You] Enable Easy Auth on the web app
 ```bash
-RG=$(terraform -chdir=infra/terraform/envs/dev output -raw resource_group)
-az containerapp auth microsoft update -g "$RG" -n ca-coa-dev-web \
+RG=$(terraform -chdir=infra/terraform/envs/uat output -raw resource_group)
+az containerapp auth microsoft update -g "$RG" -n ca-coa-uat-web \
   --client-id <appId> --client-secret-name microsoft-provider-authentication-secret \
   --tenant-id <tenantId> --yes
-az containerapp auth update -g "$RG" -n ca-coa-dev-web \
+az containerapp auth update -g "$RG" -n ca-coa-uat-web \
   --unauthenticated-client-action RedirectToLoginPage
 ```
 Now every request to the web app requires an Entra sign-in; the identity is forwarded to the internal API.

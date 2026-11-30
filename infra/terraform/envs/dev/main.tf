@@ -55,9 +55,10 @@ locals {
     var.ai_foundry_invoice_deployment == "" ? {} : { AI_FOUNDRY_INVOICE_DEPLOYMENT = var.ai_foundry_invoice_deployment },
   )
 
-  # GRAPH_CLIENT_STATE secret(s) live in Key Vault (set out-of-band: `az keyvault secret set`).
-  # Versionless ids so rotation flows through without a redeploy.
-  graph_secret_env = merge(
+  # GRAPH_CLIENT_STATE secret(s) live in Key Vault (set out-of-band: `az keyvault secret set`). Only
+  # wired on the real deploy (image_tag set); on the infra-only first apply the secret does not exist
+  # yet, so the placeholder api must not reference it. Versionless ids so rotation needs no redeploy.
+  graph_secret_env = var.image_tag == "" ? {} : merge(
     { GRAPH_CLIENT_STATE = "${module.keyvault.key_vault_uri}secrets/graph-client-state" },
     var.ap_mailbox == "" ? {} : { GRAPH_CLIENT_STATE_AP = "${module.keyvault.key_vault_uri}secrets/graph-client-state-ap" },
   )

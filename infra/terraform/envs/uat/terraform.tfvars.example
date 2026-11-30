@@ -1,0 +1,32 @@
+# Copy to terraform.tfvars and fill in the blanks. terraform.tfvars is gitignored.
+# Pre-filled with the known dev coordinates ("Fabric and Apps" subscription, existing AI + Fabric SQL).
+
+subscription_id = "07653cb0-0ceb-4b38-8992-a4c105d29f9a"
+location        = "eastus"
+environment     = "uat"
+
+# Short lowercase-alphanumeric token (3-6 chars) for globally-unique names (ACR, Key Vault, Service
+# Bus, storage). Change if it collides. Example below yields acrcoauatlyon1 / kv-coa-uat-lyon1 / etc.
+name_suffix = "lyon1"
+
+# Mailboxes the scheduled poll job delta-queries (set once the Exchange app-access policy is in place).
+ar_mailbox = "" # e.g. orders@lyonsmagnus.com
+ap_mailbox = "" # e.g. invoices@lyonsmagnus.com
+
+# --- EXISTING SQL database in Fabric (reused; operational/reviewer DB, migrations 0001-0007 applied) ---
+fabric_sql_server   = "tkyyikxvy2febja2torv25ruta-7dsbe2yoffoelpv4dln6gfqsjm.database.fabric.microsoft.com"
+fabric_sql_database = "LyonsAppsDB-67210c04-5b12-44a2-acfc-e8c94be7fbe2"
+
+# --- ERP validation masters (Fabric Lakehouse SQL endpoint). "" = matching deferred + AP uploads off ---
+lakehouse_sql_server   = "" # the gold warehouse SQL endpoint
+lakehouse_sql_database = "" # e.g. gold
+
+# --- EXISTING Azure AI (reused; the app identities are granted data-plane roles on these) ---
+doc_intel_endpoint    = "https://di-coa1108mv.cognitiveservices.azure.com/"
+doc_intel_account_id  = "/subscriptions/07653cb0-0ceb-4b38-8992-a4c105d29f9a/resourceGroups/rg-coa-dev/providers/Microsoft.CognitiveServices/accounts/di-coa1108mv"
+ai_foundry_endpoint   = "https://oai-coa1108mv.openai.azure.com/"
+ai_foundry_deployment = "gpt-4o-po"
+openai_account_id     = "/subscriptions/07653cb0-0ceb-4b38-8992-a4c105d29f9a/resourceGroups/rg-coa-dev/providers/Microsoft.CognitiveServices/accounts/oai-coa1108mv"
+
+# Container image tag. Leave "" for the infra-only first apply; scripts/deploy-dev.sh sets the git sha.
+image_tag = ""

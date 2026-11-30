@@ -30,10 +30,10 @@ variable "jobs" {
   type = map(object({
     identity_id = string
     image       = optional(string)
-    cron        = string                      # UNIX cron, e.g. "*/5 * * * *"
-    command     = optional(list(string))      # container entrypoint override (e.g. the poll CLI)
+    cron        = string                 # UNIX cron, e.g. "*/5 * * * *"
+    command     = optional(list(string)) # container entrypoint override (e.g. the poll CLI)
     args        = optional(list(string))
-    timeout     = optional(number, 600)        # replica_timeout_in_seconds
+    timeout     = optional(number, 600) # replica_timeout_in_seconds
     env         = optional(map(string), {})
     secret_env  = optional(map(string), {})
   }))
