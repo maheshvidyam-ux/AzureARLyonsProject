@@ -49,7 +49,7 @@ locals {
       FABRIC_SQL_DATABASE    = var.fabric_sql_database
     },
     var.lakehouse_sql_server == "" ? {} : { LAKEHOUSE_SQL_SERVER = var.lakehouse_sql_server },
-    var.lakehouse_sql_database == "" ? {} : { LAKEHOUSE_SQL_DATABASE = var.lakehouse_sql_database },
+    var.lakehouse_sql_database == "" ? {} : { LAKEHOUSE_DATABASE = var.lakehouse_sql_database },
     var.ai_foundry_invoice_deployment == "" ? {} : { AI_FOUNDRY_INVOICE_DEPLOYMENT = var.ai_foundry_invoice_deployment },
   )
 

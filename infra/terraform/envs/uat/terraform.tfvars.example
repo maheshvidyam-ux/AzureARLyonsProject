@@ -17,9 +17,10 @@ ap_mailbox = "" # e.g. invoices@lyonsmagnus.com
 fabric_sql_server   = "tkyyikxvy2febja2torv25ruta-7dsbe2yoffoelpv4dln6gfqsjm.database.fabric.microsoft.com"
 fabric_sql_database = "LyonsAppsDB-67210c04-5b12-44a2-acfc-e8c94be7fbe2"
 
-# --- ERP validation masters (Fabric Lakehouse SQL endpoint). "" = matching deferred + AP uploads off ---
-lakehouse_sql_server   = "" # the gold warehouse SQL endpoint
-lakehouse_sql_database = "" # e.g. gold
+# --- ERP validation masters (Fabric Lakehouse/Warehouse SQL endpoint). "" = matching deferred + AP uploads off ---
+lakehouse_sql_server   = "tkyyikxvy2febja2torv25ruta-7dsbe2yoffoelpv4dln6gfqsjm.datawarehouse.fabric.microsoft.com"
+lakehouse_sql_database = "" # NAME of the Fabric Warehouse/Lakehouse holding the gold ERP tables
+#                            (gold.ax_vendmaster / ax_purchline / customers). Fill before the real deploy.
 
 # --- EXISTING Azure AI (reused; the app identities are granted data-plane roles on these) ---
 doc_intel_endpoint    = "https://di-coa1108mv.cognitiveservices.azure.com/"
