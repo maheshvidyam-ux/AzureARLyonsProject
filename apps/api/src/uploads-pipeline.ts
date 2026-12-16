@@ -61,31 +61,46 @@ export async function buildUploadBundle(persistence: Persistence): Promise<Uploa
 
   const foundry = createAzureFoundryClient({ wrapCompleter: (c) => new FewShotCompleter(c, recentCorrections) });
 
-  // AR masters + auto-stage turn on only when the Lakehouse is configured.
+  // AR masters + auto-stage turn on only when the Lakehouse is configured AND reachable. The Lakehouse
+  // is an OPTIONAL enrichment (matching); if it can't be reached/authorized at startup we degrade to
+  // "matching deferred" and still serve the reviewer + AR uploads, rather than crashing the whole API.
+  // (The operational DB is required and is NOT wrapped — a DB failure is correctly fatal.)
   let masters: MasterDataReader | undefined;
   if (process.env.LAKEHOUSE_SQL_SERVER) {
-    const base = await createFabricLakehouseReader();
-    masters = new LearningAugmentedMasterReader(base, async (companyId) =>
-      aliasOverlayFromRows(await persistence.listLearnedAliases(companyId)),
-    );
+    try {
+      const base = await createFabricLakehouseReader();
+      masters = new LearningAugmentedMasterReader(base, async (companyId) =>
+        aliasOverlayFromRows(await persistence.listLearnedAliases(companyId)),
+      );
+      console.log("[api] Lakehouse masters wired (matching + AP enabled)");
+    } catch (err) {
+      console.warn(
+        `[api] Lakehouse unavailable — serving with matching deferred and AP uploads off (grant the app identity access to the warehouse, then restart): ${(err as Error).message}`,
+      );
+    }
   }
 
   const order: PipelineDeps = { blob, persistence, di, foundry, ...(masters ? { masters, autoStage: true } : {}) };
 
-  // AP invoice uploads require the Lakehouse (invoice masters driven by the Settings connection config).
+  // AP invoice uploads require the Lakehouse (invoice masters). Only attempt when the AR masters above
+  // connected — same endpoint, so no point retrying a known-unreachable Lakehouse.
   let invoice: InvoicePipelineDeps | undefined;
-  if (process.env.LAKEHOUSE_SQL_SERVER) {
-    const invoiceMasters = await createFabricInvoiceLakehouseReader(await invoiceConfigFromStored(persistence));
-    const invoiceFoundry = createAzureInvoiceFoundryClient({ wrapCompleter: (c) => new FewShotCompleter(c, recentCorrections) });
-    invoice = {
-      blob,
-      di,
-      foundry: invoiceFoundry,
-      masters: invoiceMasters,
-      dedup: new PersistenceInvoiceDedup(persistence),
-      persistence,
-      autoStage: true,
-    };
+  if (masters) {
+    try {
+      const invoiceMasters = await createFabricInvoiceLakehouseReader(await invoiceConfigFromStored(persistence));
+      const invoiceFoundry = createAzureInvoiceFoundryClient({ wrapCompleter: (c) => new FewShotCompleter(c, recentCorrections) });
+      invoice = {
+        blob,
+        di,
+        foundry: invoiceFoundry,
+        masters: invoiceMasters,
+        dedup: new PersistenceInvoiceDedup(persistence),
+        persistence,
+        autoStage: true,
+      };
+    } catch (err) {
+      console.warn(`[api] invoice masters unavailable — AP uploads off: ${(err as Error).message}`);
+    }
   }
 
   const uploads = new PipelineUploadProcessor({ order, ...(invoice ? { invoice } : {}) });

@@ -180,6 +180,8 @@ module "container_apps" {
         SERVICEBUS_NAMESPACE    = module.servicebus.namespace_endpoint
         INGESTION_QUEUE_NAME    = "ingestion"
         AP_INGESTION_QUEUE_NAME = "ingestion-ap"
+        # Selects the user-assigned identity for DefaultAzureCredential (Fabric SQL / Lakehouse / AI).
+        AZURE_CLIENT_ID = module.identity.client_ids["api"]
       })
       secret_env = local.graph_secret_env
     }
@@ -187,7 +189,7 @@ module "container_apps" {
     workers = {
       identity_id = module.identity.identity_ids["workers"]
       image       = local.deploy_images.workers
-      env         = merge(local.worker_env, local.app_coordinates)
+      env         = merge(local.worker_env, local.app_coordinates, { AZURE_CLIENT_ID = module.identity.client_ids["workers"] })
     }
   }
 
@@ -200,7 +202,7 @@ module "container_apps" {
       command = var.image_tag == "" ? ["/bin/sh", "-c", "echo 'mailbox poll placeholder'; exit 0"] : [
         "npx", "tsx", "apps/workers/src/ingestion/poll-cli.ts"
       ]
-      env = merge(local.worker_env, local.app_coordinates)
+      env = merge(local.worker_env, local.app_coordinates, { AZURE_CLIENT_ID = module.identity.client_ids["workers"] })
     }
   }
 

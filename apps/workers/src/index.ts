@@ -57,9 +57,15 @@ async function main(): Promise<void> {
   // The reader is wrapped with learned aliases (corrections overlaid onto the ERP masters).
   let masters: MasterDataReader | undefined;
   if (process.env.LAKEHOUSE_SQL_SERVER) {
-    const base = await createFabricLakehouseReader();
-    masters = new LearningAugmentedMasterReader(base, async (companyId) => aliasOverlayFromRows(await persistence.listLearnedAliases(companyId)));
-    console.log("[worker] Fabric Lakehouse masters wired (with learned-alias overlay) — matching + duplicate claim enabled");
+    try {
+      const base = await createFabricLakehouseReader();
+      masters = new LearningAugmentedMasterReader(base, async (companyId) => aliasOverlayFromRows(await persistence.listLearnedAliases(companyId)));
+      console.log("[worker] Fabric Lakehouse masters wired (with learned-alias overlay) — matching + duplicate claim enabled");
+    } catch (err) {
+      // Optional enrichment: if the Lakehouse is unreachable/unauthorized, keep consuming with matching
+      // deferred (and AP disabled below) instead of crash-looping. Grant the identity access + restart.
+      console.warn(`[worker] Fabric Lakehouse unavailable — matching deferred, AP disabled: ${(err as Error).message}`);
+    }
   }
   // With masters wired, straight-through orders auto-stage to the Boomi tables (Ready for pickup).
   const pipeline: PipelineDeps = { blob, persistence, di, foundry, ...(masters ? { masters, autoStage: true } : {}) };
@@ -72,7 +78,7 @@ async function main(): Promise<void> {
   // AP vendor invoices — a SEPARATE mailbox + queue (spec: separate AR/AP mailboxes). Enabled when
   // AP_MAILBOX + the Lakehouse are configured. The invoice-master reader is built from the admin
   // connection config (app_config), so the Settings screen drives which vendor/PO tables are read.
-  if (process.env.AP_MAILBOX && process.env.LAKEHOUSE_SQL_SERVER) {
+  if (process.env.AP_MAILBOX && masters) {
     const apMailbox = process.env.AP_MAILBOX;
     const invoiceMasters = await createFabricInvoiceLakehouseReader(await invoiceConfigFromStored(persistence));
     // Invoice-specific Foundry client (invoice prompt), with the same few-shot learning wrap. DI stays
